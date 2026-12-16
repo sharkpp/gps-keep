@@ -13,12 +13,12 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * Dashboard: current acquisition interval, GPS information, alive
- * checks, and stop. Locations are shown from memory only, never saved.
+ * Dashboard: current acquisition interval, GPS information, and stop.
+ * Detailed diagnostics live on the デバッグ page (developer mode). Locations are shown from memory only, never saved.
  */
 public class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private TextView statusView, detailView, intervalView, aliveView;
+    private TextView statusView, detailView, intervalView;
     private Button toggleButton;
 
     private final Runnable ticker = new Runnable() {
@@ -57,23 +57,6 @@ public class MainActivity extends Activity {
         now.setLayoutParams(Ui.weight());
         buttons.addView(now);
         page.addView(buttons);
-
-        LinearLayout aliveCard = Ui.card(this);
-        aliveCard.addView(Ui.text(this, "止まっていないかの確認", 13, Ui.MUTED, true));
-        aliveView = Ui.text(this, "", 13, Ui.INK, false);
-        aliveCard.addView(aliveView);
-        page.addView(aliveCard);
-
-        LinearLayout links = Ui.row(this);
-        Button settings = Ui.button(this, "設定", v ->
-                startActivity(new Intent(this, SettingsActivity.class)));
-        settings.setLayoutParams(Ui.weight());
-        links.addView(settings);
-        Button setup = Ui.button(this, "初期設定", v ->
-                startActivity(new Intent(this, SetupActivity.class)));
-        setup.setLayoutParams(Ui.weight());
-        links.addView(setup);
-        page.addView(links);
 
         page.addView(Ui.text(this,
                 "位置は保存されません。今の値だけをメモリ上で表示しています。",
@@ -182,36 +165,18 @@ public class MainActivity extends Activity {
                 d.append(String.format(Locale.JAPAN, "  方位: %.0f°", f.bearingDeg));
             }
         }
+        if (State.running()) {
+            long upSec = Math.max(0,
+                    (System.currentTimeMillis() - State.serviceStartedMs) / 1000);
+            d.append("\n稼働中 ").append(Ui.fmtDuration(upSec))
+             .append("・取得 ").append(State.fixCount).append("回");
+        }
         if (State.satellitesTotal >= 0) {
             d.append("\n衛星: 使用 ").append(State.satellitesUsed)
              .append(" / 捕捉 ").append(State.satellitesTotal);
         }
         detailView.setText(d.toString());
 
-        StringBuilder a = new StringBuilder();
-        if (State.running()) {
-            long upSec = Math.max(0,
-                    (System.currentTimeMillis() - State.serviceStartedMs) / 1000);
-            a.append("稼働中: ").append(Ui.fmtDuration(upSec))
-             .append("（開始 ").append(Ui.fmtDateTime(State.serviceStartedMs)).append("）");
-            a.append("\n取得 ").append(State.fixCount)
-             .append("回・失敗 ").append(State.failureCount).append("回");
-        } else {
-            a.append("サービスは動いていません");
-        }
-        a.append("\n見張りタイマー: 5分ごとに生存確認し、止まっていたら起こし直します");
-        a.append("\nサービスの起動回数（累計）: ").append(Store.serviceStarts(this)).append("回");
-        if (Store.lastServiceStartMs(this) > 0) {
-            a.append("・最終起動 ").append(Ui.fmtDateTime(Store.lastServiceStartMs(this)));
-        }
-        a.append("\n電池の最適化から除外: ")
-         .append(Perms.ignoringBatteryOptimizations(this) ? "済み" : "⚠ 未除外（初期設定 5）");
-        a.append("\n正確なアラーム: ")
-         .append(Alarms.canExact(this) ? "許可済み" : "未許可（次回取得が少し遅れることがあります）");
-        if (!Perms.backgroundLocation(this)) {
-            a.append("\n⚠ 位置情報が「常に許可」ではありません（初期設定 2）");
-        }
-        aliveView.setText(a.toString());
     }
 
     private static String providerName(String p) {

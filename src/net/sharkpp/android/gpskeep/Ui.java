@@ -5,7 +5,11 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.content.Intent;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -74,35 +78,124 @@ public final class Ui {
         return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
     }
 
-    /** Scrollable page with a title bar; returns the content column. */
-    public static LinearLayout page(Activity a, String title, boolean back) {
-        LinearLayout root = new LinearLayout(a);
-        root.setOrientation(LinearLayout.VERTICAL);
+    /** Scrollable page with hamburger drawer; returns the content column. */
+    public static LinearLayout page(Activity a, String title) {
+        FrameLayout root = new FrameLayout(a);
         root.setBackgroundColor(PAGE);
+
+        LinearLayout main = new LinearLayout(a);
+        main.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout bar = row(a);
         bar.setBackgroundColor(ACCENT);
-        bar.setPadding(dp(a, 8), dp(a, 10), dp(a, 12), dp(a, 10));
-        if (back) {
-            Button b = button(a, "‹ 戻る", v -> a.finish());
-            b.setTextColor(0xFFFFFFFF);
-            b.setBackgroundColor(0x00000000);
-            bar.addView(b);
-        }
+        bar.setPadding(dp(a, 4), dp(a, 8), dp(a, 12), dp(a, 8));
         TextView t = text(a, title, 18, 0xFFFFFFFF, true);
         t.setLayoutParams(weight());
+        // Drawer (built below) is toggled by the hamburger button.
+        final View[] drawerRef = new View[2]; // scrim, panel
+        Button burger = button(a, "\u2630", v -> toggleDrawer(a, drawerRef));
+        burger.setTextColor(0xFFFFFFFF);
+        burger.setTextSize(20);
+        burger.setBackgroundColor(0x00000000);
+        bar.addView(burger);
         bar.addView(t);
-        root.addView(bar);
+        main.addView(bar);
 
         ScrollView scroll = new ScrollView(a);
         LinearLayout content = new LinearLayout(a);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(a, 12), dp(a, 12), dp(a, 12), dp(a, 24));
         scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(
+        main.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(main, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        // Scrim + drawer panel overlaying the content.
+        View scrim = new View(a);
+        scrim.setBackgroundColor(0x66000000);
+        scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(v -> toggleDrawer(a, drawerRef));
+        root.addView(scrim, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        LinearLayout drawer = new LinearLayout(a);
+        drawer.setOrientation(LinearLayout.VERTICAL);
+        drawer.setBackgroundColor(CARD);
+        drawer.setPadding(0, dp(a, 16), 0, dp(a, 16));
+        drawer.setElevation(dp(a, 8));
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                dp(a, 280), ViewGroup.LayoutParams.MATCH_PARENT);
+        dlp.gravity = Gravity.START;
+        drawer.setLayoutParams(dlp);
+        drawer.setVisibility(View.GONE);
+        buildDrawer(a, drawer, drawerRef);
+        root.addView(drawer);
+
+        drawerRef[0] = scrim;
+        drawerRef[1] = drawer;
         a.setContentView(root);
         return content;
+    }
+
+    /** Kept for call sites that passed a back-button flag; drawer replaces it. */
+    public static LinearLayout page(Activity a, String title, boolean back) {
+        return page(a, title);
+    }
+
+    private static void toggleDrawer(Activity a, View[] drawerRef) {
+        View scrim = drawerRef[0], drawer = drawerRef[1];
+        if (drawer.getVisibility() == View.VISIBLE) {
+            scrim.setVisibility(View.GONE);
+            drawer.animate().translationX(-dp(a, 280)).setDuration(180)
+                    .withEndAction(() -> drawer.setVisibility(View.GONE)).start();
+        } else {
+            drawer.setTranslationX(-dp(a, 280));
+            drawer.setVisibility(View.VISIBLE);
+            scrim.setVisibility(View.VISIBLE);
+            drawer.animate().translationX(0).setDuration(180).start();
+        }
+    }
+
+    private static void buildDrawer(Activity a, LinearLayout drawer, View[] drawerRef) {
+        LinearLayout header = row(a);
+        header.setPadding(dp(a, 16), dp(a, 4), dp(a, 16), dp(a, 12));
+        ImageView icon = new ImageView(a);
+        try { icon.setImageDrawable(a.getPackageManager()
+                .getApplicationIcon(a.getPackageName())); } catch (Exception ignored) {}
+        icon.setLayoutParams(new LinearLayout.LayoutParams(dp(a, 40), dp(a, 40)));
+        header.addView(icon);
+        TextView name = text(a, "GPSキープ", 18, INK, true);
+        name.setPadding(dp(a, 12), 0, 0, 0);
+        header.addView(name);
+        drawer.addView(header);
+
+        drawerItem(a, drawer, drawerRef, "ダッシュボード", MainActivity.class);
+        drawerItem(a, drawer, drawerRef, "設定", SettingsActivity.class);
+        drawerItem(a, drawer, drawerRef, "初期設定", SetupActivity.class);
+        drawerItem(a, drawer, drawerRef, "バージョン情報", VersionActivity.class);
+        if (Store.devMode(a)) {
+            drawerItem(a, drawer, drawerRef, "デバッグ", DebugActivity.class);
+        }
+    }
+
+    private static void drawerItem(Activity a, LinearLayout drawer, View[] drawerRef,
+                                   String label, Class<?> target) {
+        boolean current = a.getClass() == target;
+        TextView item = text(a, label, 16, current ? ACCENT : INK, current);
+        item.setPadding(dp(a, 20), dp(a, 14), dp(a, 16), dp(a, 14));
+        if (current) item.setBackgroundColor(0xFFE0F2F1);
+        item.setOnClickListener(v -> {
+            if (current) { toggleDrawer(a, drawerRef); return; }
+            Intent i = new Intent(a, target);
+            if (target == MainActivity.class) {
+                i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            }
+            a.startActivity(i);
+            if (!(a instanceof MainActivity)) a.finish();
+        });
+        drawer.addView(item);
     }
 
     public static String fmtTime(long ms) {

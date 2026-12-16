@@ -75,6 +75,12 @@ public final class Store {
         return prefs(c).getLong("lastServiceStartMs", 0);
     }
 
+    /** Developer mode, enabled by double-tapping the icon on バージョン情報. */
+    public static boolean devMode(Context c) { return prefs(c).getBoolean("devMode", false); }
+    public static void setDevMode(Context c, boolean v) {
+        prefs(c).edit().putBoolean("devMode", v).apply();
+    }
+
     /** In-memory-only fix value. */
     public static final class Fix {
         public double lat, lon, accuracyM, altitudeM, speedMps, bearingDeg;
