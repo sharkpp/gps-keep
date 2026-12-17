@@ -7,7 +7,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.content.Intent;
 import android.view.ViewGroup;
+import android.text.InputType;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -196,6 +198,69 @@ public final class Ui {
             if (!(a instanceof MainActivity)) a.finish();
         });
         drawer.addView(item);
+    }
+
+    /**
+     * Numeric input per the shared rule: right-aligned, clearable while
+     * focused, previous value restored on focus loss when left empty or
+     * invalid/out of range, unit shown in grey inside the field.
+     */
+    public static EditText numericField(Activity a, LinearLayout parent, String label,
+                                        String value, String unit, boolean decimal,
+                                        double min, double max) {
+        parent.addView(text(a, label, 14, INK, false));
+        FrameLayout frame = new FrameLayout(a);
+        EditText e = new EditText(a);
+        e.setText(value);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER
+                | (decimal ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0));
+        e.setSingleLine(true);
+        e.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        e.setSelectAllOnFocus(true);
+        int unitPad = unit == null || unit.isEmpty() ? dp(a, 8) : dp(a, 36);
+        e.setPadding(dp(a, 8), e.getPaddingTop(), unitPad, e.getPaddingBottom());
+        e.setTag(new NumericState(value, min, max));
+        e.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) restoreNumeric(e);
+        });
+        frame.addView(e, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (unit != null && !unit.isEmpty()) {
+            TextView u = text(a, unit, 14, MUTED, false);
+            FrameLayout.LayoutParams ulp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            ulp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+            ulp.rightMargin = dp(a, 10);
+            u.setLayoutParams(ulp);
+            frame.addView(u);
+        }
+        parent.addView(frame);
+        return e;
+    }
+
+    private static final class NumericState {
+        String previous;
+        final double min, max;
+        NumericState(String previous, double min, double max) {
+            this.previous = previous; this.min = min; this.max = max;
+        }
+    }
+
+    /** Validate a numeric field; restore the previous value if needed. */
+    public static void restoreNumeric(EditText e) {
+        Object tag = e.getTag();
+        if (!(tag instanceof NumericState)) return;
+        NumericState st = (NumericState) tag;
+        String raw = e.getText().toString().trim();
+        try {
+            double v = Double.parseDouble(raw);
+            if (Double.isNaN(v) || Double.isInfinite(v) || v < st.min || v > st.max) {
+                throw new NumberFormatException();
+            }
+            st.previous = raw;
+        } catch (NumberFormatException ex) {
+            e.setText(st.previous);
+        }
     }
 
     public static String fmtTime(long ms) {

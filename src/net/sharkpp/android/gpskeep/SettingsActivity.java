@@ -2,7 +2,6 @@ package net.sharkpp.android.gpskeep;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.text.InputType;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -30,16 +29,16 @@ public class SettingsActivity extends Activity {
                         + "上限で止めます。範囲の外へ出ると基準点と間隔がリセットされます。"
                         + "例）基本10秒・2倍・上限5分 → 10秒→20秒→40秒→…→5分→5分",
                 13, Ui.MUTED, false));
-        radius = numberField(intervalCard, "静止とみなす範囲（m）",
-                trim(cfg.radiusM), true);
-        base = numberField(intervalCard, "基本の取得間隔（秒）",
-                String.valueOf(cfg.baseIntervalSec), false);
-        factor = numberField(intervalCard, "伸ばし方（倍率。1.0で固定間隔）",
-                trim(cfg.factor), true);
-        max = numberField(intervalCard, "最大の取得間隔（秒）",
-                String.valueOf(cfg.maxIntervalSec), false);
-        timeout = numberField(intervalCard, "1回の取得のタイムアウト（秒）",
-                String.valueOf(cfg.timeoutSec), false);
+        radius = Ui.numericField(this, intervalCard, "静止とみなす範囲",
+                trim(cfg.radiusM), "m", true, 5, 100000);
+        base = Ui.numericField(this, intervalCard, "基本の取得間隔",
+                String.valueOf(cfg.baseIntervalSec), "秒", false, 1, 3600);
+        factor = Ui.numericField(this, intervalCard, "伸ばし方（1.0で固定間隔）",
+                trim(cfg.factor), "倍", true, 1.0, 10.0);
+        max = Ui.numericField(this, intervalCard, "最大の取得間隔",
+                String.valueOf(cfg.maxIntervalSec), "秒", false, 1, 86400);
+        timeout = Ui.numericField(this, intervalCard, "1回の取得のタイムアウト",
+                String.valueOf(cfg.timeoutSec), "秒", false, 5, 600);
         page.addView(intervalCard);
 
         LinearLayout behaviour = Ui.card(this);
@@ -67,18 +66,6 @@ public class SettingsActivity extends Activity {
 
     }
 
-    private EditText numberField(LinearLayout parent, String label, String value,
-                                 boolean decimal) {
-        parent.addView(Ui.text(this, label, 14, Ui.INK, false));
-        EditText e = new EditText(this);
-        e.setText(value);
-        e.setInputType(InputType.TYPE_CLASS_NUMBER
-                | (decimal ? InputType.TYPE_NUMBER_FLAG_DECIMAL : 0));
-        e.setSingleLine(true);
-        parent.addView(e);
-        return e;
-    }
-
     private Switch toggle(LinearLayout parent, String label, String detail, boolean value) {
         Switch s = new Switch(this);
         s.setText(label);
@@ -90,6 +77,11 @@ public class SettingsActivity extends Activity {
     }
 
     private void save() {
+        Ui.restoreNumeric(radius);
+        Ui.restoreNumeric(base);
+        Ui.restoreNumeric(factor);
+        Ui.restoreNumeric(max);
+        Ui.restoreNumeric(timeout);
         Policy.Config cfg = Store.loadConfig(this);
         try {
             cfg.radiusM = Double.parseDouble(radius.getText().toString().trim());
